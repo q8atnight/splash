@@ -13,18 +13,25 @@ concurrency:
   cancel-in-progress: true
 jobs:
   metallib:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-26, macos-15]
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Show the toolchain
-        run: sw_vers; ls -d /Applications/Xcode*.app; xcodebuild -version
+        run: |
+          sw_vers; ls -d /Applications/Xcode*.app
+          newest=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$newest/Contents/Developer"; xcodebuild -version
       - name: Install the Metal toolchain
         uses: ./.github/actions/metal-toolchain
       - name: Build the kernel libraries
         run: make -j"$(sysctl -n hw.ncpu)" build/splash.metallib build/host-step.metallib
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: metallib-${{ github.sha }}
+          name: metallib-${{ matrix.image }}
           path: build/*.metallib
           retention-days: 14
